@@ -65,6 +65,11 @@ def setup(app):
 
     panel = DynamicPanel(app)
     dock = app.add_panel(tr("Dynamic Components"), panel, start_hidden=True)
+    try:
+        from .ui.icons import decorate
+        decorate(dock, panel)
+    except Exception as exc:  # noqa: BLE001 - a missing icon must not stop the extension
+        _log.warning("Dynamic Components tab icon: %s", exc)
 
     def run(label, fn, group):
         try:
@@ -218,7 +223,15 @@ def setup(app):
             _log.warning("Dynamic component preview failed: %s", exc)
             return False
 
+    from . import scale_preview
+
+    def live_scale(group):
+        return (binding.is_dynamic(group) and not binding.is_open(app.scene, group)
+                and binding.follows_scale(app.scene, group))
+
     def on_document_changed():
+        # Every project tab has its own viewport; the one in front is watched.
+        scale_preview.install(app.viewport, live_scale)
         if busy:
             return
         busy.append(True)
@@ -269,3 +282,4 @@ def setup(app):
             busy.pop()
 
     app.on_document_changed(on_document_changed)
+    scale_preview.install(app.viewport, live_scale)

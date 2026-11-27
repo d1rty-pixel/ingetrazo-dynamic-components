@@ -649,6 +649,14 @@ def _uses_axes(spec) -> set[int]:
     return used
 
 
+def follows_scale(scene, group) -> bool:
+    """Whether a scale of ``group`` would change its layout: a definition whose
+    formulas use the root's size. Unlike ``absorbable_axes`` it does not need
+    the scale to be there yet (a Scale drag that is about to start)."""
+    spec = definition(scene, group)
+    return spec is not None and bool(_uses_axes(spec))
+
+
 def absorbable_axes(scene, group) -> list[int]:
     """Axes (0=x, 1=y, 2=z) whose xform scale ``absorb_scale`` would take over;
     cheap enough for a document-changed hook, and empty means no undo step."""
@@ -980,14 +988,31 @@ class AddToComponentCommand(Command):
             self.reparent.undo(scene)
 
 
+class CommandRefused(Exception):
+    """The history refused the command before it ran (a read-only workspace,
+    Newton's simulation); the message is the host's reason."""
+
+
+def _execute(history, cmd) -> None:
+    """``History.execute`` that raises what the command raised and a refusal,
+    which the host only keeps in ``last_error`` / ``last_rejected``: a caller
+    must not report success or change the selection for a step that never
+    happened (IngeTrazo 0.6.3 also returns ``False``; ``last_rejected`` works
+    on every host since 0.6.0)."""
+    history.execute(cmd)
+    if cmd.error is not None:
+        raise cmd.error
+    reason = getattr(history, "last_rejected", None)
+    if reason:
+        raise CommandRefused(reason)
+
+
 def add_to_component(viewport, groups, root, label="Add to dynamic component") -> list:
     problem = add_problem(viewport.scene, groups, root)
     if problem:
         raise ValueError(problem)
     cmd = AddToComponentCommand(groups, root, label)
-    viewport.history.execute(cmd)
-    if cmd.error is not None:
-        raise cmd.error
+    _execute(viewport.history, cmd)
     notify = getattr(viewport, "notify_scene_changed", None)
     if callable(notify):
         notify()
@@ -1087,9 +1112,7 @@ def run(viewport, mutate, roots, label="Dynamic component") -> None:
     """Execute ``mutate`` as one undo step; re-raises what it raised, which
     ``History.execute`` would otherwise only log."""
     cmd = DynamicCommand(mutate, roots, label)
-    viewport.history.execute(cmd)
-    if cmd.error is not None:
-        raise cmd.error
+    _execute(viewport.history, cmd)
     notify = getattr(viewport, "notify_scene_changed", None)
     if callable(notify):
         notify()

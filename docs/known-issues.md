@@ -25,6 +25,10 @@ Parts of a dynamic component are its direct groups. A dynamic component inside a
 - A divider in the example cabinet has no groove for the back panel; it stops in front of the panel.
 - A baked cabinet is plain boards: changing one compartment afterwards is a hand edit.
 
+## The live scale relies on the Scale tool's internals
+
+From IngeTrazo 0.6.3 the Scale tool previews a drag through a matrix and changes the model only on release. For a dynamic component the extension switches the drag back to the tool's live path (`scale_preview.py`), using private names of `tools.scale.ScaleTool`; if a host release renames them, the drag shows the component stretched until the release, and the result after the release is still right. A public hook (for example a callback that adjusts the preview per group) would remove this.
+
 ## Newton
 
 Interplay with Newton's *Keep the pose on reset* is not handled yet.

@@ -334,3 +334,21 @@ def test_settle_pulls_back_a_pushed_down_matrix_only(door):
     assert binding.settle(scene, root) is True
     assert list(root.xform.data()) == pytest.approx(list(moved.data()))
     assert binding.settle(scene, root) is False
+
+
+class _RefusingHistory(History):
+    """Refuses every command before it runs, as Newton's simulation does."""
+
+    def execute(self, cmd):
+        self.last_error = None
+        self.last_rejected = "The model cannot be edited now."
+        return False
+
+
+def test_run_raises_a_refused_command(door):
+    from types import SimpleNamespace
+    scene, root = door
+    viewport = SimpleNamespace(history=_RefusingHistory(scene), scene=scene)
+    with pytest.raises(binding.CommandRefused, match="cannot be edited"):
+        binding.run(viewport, lambda sc: binding.make_dynamic(sc, root), [root])
+    assert not binding.is_dynamic(root)

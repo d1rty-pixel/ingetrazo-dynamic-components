@@ -27,7 +27,7 @@ python -m venv .venv
 .venv/bin/python -m pip install -r requirements-dev.txt
 ```
 
-(Windows: `.\.venv\Scripts\python.exe`.) The tests ran against IngeTrazo 0.6.2.1.
+(Windows: `.\.venv\Scripts\python.exe`.) The tests ran against IngeTrazo 0.6.3.3 (`531727f`).
 
 ## Tests
 

@@ -419,3 +419,76 @@ def _app_for(win):
     from types import SimpleNamespace
     return SimpleNamespace(scene=win.viewport.scene, viewport=win.viewport,
                            key=binding.KEY, window=win)
+
+
+def test_the_tray_tab_shows_the_drawing_and_follows_the_palette(win):
+    from PySide6.QtGui import QPalette, QColor
+    dock = next(d for d in win._extension_docks
+                if d.objectName() == "extension_dynamic_components")
+    if not hasattr(win, "set_dock_icon"):
+        pytest.skip("this host names its tabs in text")
+    from dynamic_components.ui.icons import panel_icon
+
+    def image():
+        return dock.windowIcon().pixmap(48).toImage()
+
+    assert image() == panel_icon().pixmap(48).toImage()   # not the host's initial
+    first = image()
+    app = QApplication.instance()
+    before = app.palette()
+    try:
+        palette = QPalette(before)
+        palette.setColor(QPalette.WindowText, QColor("#123456"))
+        app.setPalette(palette)
+        QApplication.processEvents()
+        QApplication.processEvents()
+        assert image() != first and image() == panel_icon().pixmap(48).toImage()
+    finally:
+        app.setPalette(before)
+
+
+def test_a_scale_drag_lays_the_parts_out_live(win):
+    """IngeTrazo 0.6.3 previews a scaled group through a matrix and leaves
+    the model alone until the release; a dynamic component is switched back
+    to the live path, so its parts keep their size during the drag."""
+    from tools import scale
+    if not hasattr(win.viewport, "set_groups_preview_matrix"):
+        pytest.skip("this host scales through the model anyway")
+    vp = win.viewport
+    scene = vp.scene
+    side = _slab("Side", (0.02, 0.4, 0.5), (0, 0, 0))
+    top = _slab("Top", (0.6, 0.4, 0.02), (0, 0, 0.48))
+    root = Group(Mesh(), "Box")
+    root.adopt([side, top])
+    scene.groups.append(root)
+    spec = {"version": 1, "name": "Box", "nodes": {
+        "": {"attrs": {}},
+        "side": {"attrs": {"lenz": {"type": "length", "value": 0.5,
+                                    "formula": "=Parent!LenZ"}}},
+        "top": {"attrs": {"z": {"type": "length", "value": 0.48,
+                                "formula": "=Parent!LenZ-0.02"}}}}}
+    binding.run(vp, lambda s: binding.make_dynamic(s, root, spec), [root], "Make")
+    vp.notify_scene_changed()
+    steps = len(vp.history.undo_stack)
+    scene.selection.clear()
+    scene.selection.add(root)
+    tool = scale.ScaleTool()
+    vp.set_active_tool(tool)
+    tool._refresh_box(vp)
+    tool._grab(vp, scale._Grip((0.5, 0.5, 1.0), (2,)), (0, 0))
+    assert tool._vp_preview                        # the host's fast preview
+    tool._apply_preview(vp, (1.0, 1.0, 2.0))
+    vp.notify_scene_changed()
+    assert not tool._vp_preview                    # switched to the live path
+    assert root.xform.column(2).toVector3D().length() == pytest.approx(2.0)
+    top = next(g for g in root.children if g.name == "Top")
+    world = root.xform * top.xform
+    assert world.column(2).toVector3D().length() == pytest.approx(1.0)  # 2 cm, not 4
+    assert world.map(V(0, 0, 0)).z() == pytest.approx(0.98)
+    assert len(vp.history.undo_stack) == steps
+    tool._moved = True
+    tool.on_release(vp)
+    vp.notify_scene_changed()
+    assert root.xform.column(2).toVector3D().length() == pytest.approx(1.0)
+    assert root.ext[binding.KEY]["set"][""]["lenz"] == pytest.approx(1.0)
+    vp.set_active_tool(None)

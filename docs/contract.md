@@ -258,6 +258,9 @@ def absorb_scale(scene, group) -> bool
     # (some formula reads parent!len<axis> or the root's own len<axis>), move
     # that axis' scale into the root lenx/leny/lenz override, normalise that
     # axis of the xform, apply. Other axes keep their scale. True if changed.
+def follows_scale(scene, group) -> bool
+    # Whether its formulas use the root's size, so a scale changes the layout;
+    # true before any scale is there (a Scale drag about to start).
 def absorbable_axes(scene, group) -> list[int]
     # The axes absorb_scale would take over; empty = it would do nothing, so
     # callers skip the undo step.
@@ -304,7 +307,9 @@ def add_problem(scene, groups, root) -> str | None
 def add_to_component(viewport, groups, root, label=...) -> list[str]
     # One undo step: the host's ReparentGroupsCommand (world placement kept)
     # into `root`, then add_parts(only=groups). Returns the new part names;
-    # raises ValueError with add_problem's text.
+    # raises ValueError with add_problem's text, CommandRefused when the
+    # history refused the step (its `last_rejected`, e.g. in a read-only
+    # workspace), and what the command raised.
 def bake(scene, group) -> None
     # Remove the dynamic records from the root and its parts (generated copies
     # become plain parts); geometry and placements stay as they are now.
@@ -322,6 +327,8 @@ def run(viewport, mutate, roots, label=...) -> None
     # viewport.history.execute(DynamicCommand(mutate, roots, label));
     # viewport.notify_scene_changed(). Re-raises what mutate raised (the host's
     # History.execute only logs it); nothing is left on the undo stack then.
+    # Raises CommandRefused (message: the history's `last_rejected`) when the
+    # history refused the step before it ran; nothing is notified then.
 ```
 
 ## geometry.py

@@ -4,6 +4,18 @@ Notable changes to Dynamic Components, the dynamic component extension for IngeT
 
 ## Unreleased
 
+### Fixed
+
+- An action that IngeTrazo refuses (for example while a Newton simulation runs) now shows the host's reason instead of acting as if it had worked; *Add to dynamic component* no longer selects the component after a refusal.
+
+### Added
+
+- The *Dynamic Components* tab in the side tray shows its own drawing (a box with a stretch arrow, following the theme and the accent colour) instead of the letter "D" that IngeTrazo 0.6.2 and later draw for a tab without an icon.
+
+### Changed
+
+- Checked with IngeTrazo 0.6.3.3. Its Scale tool previews a drag without changing the model; for a dynamic component that would show the parts stretched (boards scaled in their thickness) until the release. Dragging a dynamic component now uses the tool's live path, so the parts keep their size during the drag as before. Other drags keep the host's faster preview.
+
 ## 0.1.0 — 2026-11-10
 
 First public version.
