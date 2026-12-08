@@ -5,6 +5,8 @@ Guidance for coding agents and contributors working on Dynamic Components, an ex
 ## Architecture
 
 - `dynamic_components/` is the extension package that IngeTrazo loads (`setup(app)` in `__init__.py`). It targets IngeTrazo 0.6.0 / Extension API 2 and must not modify IngeTrazo core files.
+- IngeTrazo 0.6.4 has dynamic components of its own (`core/dynamic`, data in `ext["skp_dc_import"]`). Overlap, the conflict between the two engines and our open `settle` bug: [docs/known-issues.md](docs/known-issues.md#ingetrazos-own-dynamic-components-064), upstream [ingelibre/ingetrazo#1854](https://github.com/ingelibre/ingetrazo/issues/1854).
+- The host loads the package as `ingetrazo_plugin_dynamic_components`, not as `dynamic_components`: a test that patches `dynamic_components.binding` does not reach the copy running in a real `MainWindow`.
 - Design: [docs/DESIGN.md](docs/DESIGN.md). Module interfaces: [docs/contract.md](docs/contract.md) (binding; change it first when an interface changes).
 - Layering is one-way: `formula`, `spec`, `evaluate`, `geometry` and `messages` import no Qt and no IngeTrazo module; `generators` and `binding` use the host model; `ui` uses PySide6 widgets; `__init__` wires them to the host.
 - **Formulas come from documents we did not write:** fail closed, keep limits, never `eval`/`exec`/`compile`. A document may name a generator (`board@1`); it never carries code. A generator is versioned (`name@n`): a changed algorithm is a new version, never a change of an old one.
